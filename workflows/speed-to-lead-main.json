@@ -1,0 +1,1530 @@
+{
+  "name": "DEMO – Speed to Lead – Dental Clinic",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "new-lead",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "8ceccc08-d7f9-47e4-8b4f-512537930f53",
+      "name": "New Lead Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -1952,
+        128
+      ],
+      "webhookId": "7eeca468-92d9-46c1-a0b6-c9ff135bd728"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d449376a3-0012-4000-8000-01a28fbe5014",
+              "name": "lead_id",
+              "value": "={{ 'LEAD-' + $now.toFormat('yyyyMMddHHmmss') + '-' + Math.random().toString(36).slice(2, 7).toUpperCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "d50bf13a0-0013-4000-8000-01a28fbe5014",
+              "name": "received_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "d0d9df380-0014-4000-8000-01a28fbe5014",
+              "name": "source",
+              "value": "website_form",
+              "type": "string"
+            },
+            {
+              "id": "d121816f7-0015-4000-8000-01a28fbe5014",
+              "name": "full_name",
+              "value": "={{ String(($json.body ?? $json).full_name ?? '').trim().replace(/\\s+/g, ' ') }}",
+              "type": "string"
+            },
+            {
+              "id": "d6311b22c-0016-4000-8000-01a28fbe5014",
+              "name": "first_name",
+              "value": "={{ String(($json.body ?? $json).full_name ?? '').trim().split(/\\s+/)[0] }}",
+              "type": "string"
+            },
+            {
+              "id": "d8c5eefaf-0017-4000-8000-01a28fbe5014",
+              "name": "phone",
+              "value": "={{ ((p) => p.startsWith('+') ? p : p.startsWith('00') ? '+' + p.slice(2) : p.startsWith('234') ? '+' + p : p.startsWith('0') ? '+234' + p.slice(1) : p ? '+' + p : '')(String(($json.body ?? $json).phone ?? '').replace(/[^\\d+]/g, '')) }}",
+              "type": "string"
+            },
+            {
+              "id": "d66aba3f6-0018-4000-8000-01a28fbe5014",
+              "name": "email",
+              "value": "={{ String(($json.body ?? $json).email ?? '').trim().toLowerCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "d66e52d91-0019-4000-8000-01a28fbe5014",
+              "name": "service_requested",
+              "value": "={{ String(($json.body ?? $json).service_requested ?? '').trim().replace(/\\s+/g, ' ') }}",
+              "type": "string"
+            },
+            {
+              "id": "d4a385eeb-0020-4000-8000-01a28fbe5014",
+              "name": "preferred_date",
+              "value": "={{ String(($json.body ?? $json).preferred_date ?? '').trim().replace(/\\s+/g, ' ') }}",
+              "type": "string"
+            },
+            {
+              "id": "d8c23cfcb-0021-4000-8000-01a28fbe5014",
+              "name": "budget",
+              "value": "={{ String(($json.body ?? $json).budget ?? '').trim().replace(/\\s+/g, ' ') }}",
+              "type": "string"
+            },
+            {
+              "id": "d1c1fedb0-0022-4000-8000-01a28fbe5014",
+              "name": "location",
+              "value": "={{ String(($json.body ?? $json).location ?? '').trim().replace(/\\s+/g, ' ') }}",
+              "type": "string"
+            },
+            {
+              "id": "d0dab6d44-0023-4000-8000-01a28fbe5014",
+              "name": "message",
+              "value": "={{ String(($json.body ?? $json).message ?? '').trim().replace(/\\s+/g, ' ') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "33c32d27-6231-45fc-b861-714b1fd8271c",
+      "name": "Normalize Lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1664,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=New dental clinic lead:\nFull name: {{ $json.full_name }}\nFirst name: {{ $json.first_name }}\nPhone: {{ $json.phone }}\nEmail: {{ $json.email }}\nService requested: {{ $json.service_requested }}\nPreferred date: {{ $json.preferred_date }}\nBudget: {{ $json.budget }}\nLocation: {{ $json.location }}\nMessage: {{ $json.message }}\n\nReturn JSON only.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the lead-qualification assistant for [CLINIC NAME], a dental clinic serving [SERVICE AREA, e.g. Lagos]. Analyse each website lead and return JSON only, matching the required schema.\n\nservice_category: one of emergency, cosmetic, general_checkup, orthodontics, other.\n- emergency: pain, swelling, bleeding, broken/knocked-out tooth, infection, anything urgent.\n- cosmetic: whitening, veneers, bonding, smile makeover.\n- orthodontics: braces, aligners, Invisalign, retainers, bite correction.\n- general_checkup: check-up, cleaning, scaling and polishing, fillings, routine exams.\n- other: anything else.\n\npriority rules:\n- hot: emergency or any pain-related request.\n- warm: clear service AND a preferred date.\n- cold: vague request, or location outside our service area.\n\nqualified: true if we have a reachable contact (phone or email), a dental need and they are inside the service area; otherwise false.\nreason: one short sentence explaining the priority and qualification.\npersonalized_sms: friendly SMS UNDER 300 characters, use their first name and the service, confirm we received the request and will contact them shortly. Sign as [CLINIC NAME].\npersonalized_email_subject: short, warm subject line.\npersonalized_email_body: short warm plain-text email confirming the inquiry, restating their service and preferred date (if given), and explaining next steps (a team member will call to confirm the appointment). Sign as [CLINIC NAME]."
+        }
+      },
+      "id": "974f7447-becc-4ffc-a826-d82b59c30faf",
+      "name": "Qualify Lead",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        -1344,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "f871b0ac-c65e-4aa9-85bd-06f83ec26f15",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        -1392,
+        368
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "OpenAI - PLACEHOLDER"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"service_category\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"emergency\",\n        \"cosmetic\",\n        \"general_checkup\",\n        \"orthodontics\",\n        \"other\"\n      ]\n    },\n    \"priority\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"hot\",\n        \"warm\",\n        \"cold\"\n      ]\n    },\n    \"qualified\": {\n      \"type\": \"boolean\"\n    },\n    \"reason\": {\n      \"type\": \"string\"\n    },\n    \"personalized_sms\": {\n      \"type\": \"string\",\n      \"maxLength\": 300\n    },\n    \"personalized_email_subject\": {\n      \"type\": \"string\"\n    },\n    \"personalized_email_body\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"service_category\",\n    \"priority\",\n    \"qualified\",\n    \"reason\",\n    \"personalized_sms\",\n    \"personalized_email_subject\",\n    \"personalized_email_body\"\n  ]\n}"
+      },
+      "id": "ca526d65-0de3-426f-a1b2-d0d1a66595f4",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        -1184,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d8ced807f-0028-4000-8000-01a28fbe5014",
+              "name": "lead_id",
+              "value": "={{ $('Normalize Lead').item.json.lead_id }}",
+              "type": "string"
+            },
+            {
+              "id": "d45bb1e63-0029-4000-8000-01a28fbe5014",
+              "name": "received_at",
+              "value": "={{ $('Normalize Lead').item.json.received_at }}",
+              "type": "string"
+            },
+            {
+              "id": "d4e6d84eb-0030-4000-8000-01a28fbe5014",
+              "name": "source",
+              "value": "={{ $('Normalize Lead').item.json.source }}",
+              "type": "string"
+            },
+            {
+              "id": "d8b043eea-0031-4000-8000-01a28fbe5014",
+              "name": "full_name",
+              "value": "={{ $('Normalize Lead').item.json.full_name }}",
+              "type": "string"
+            },
+            {
+              "id": "d3c861b73-0032-4000-8000-01a28fbe5014",
+              "name": "first_name",
+              "value": "={{ $('Normalize Lead').item.json.first_name }}",
+              "type": "string"
+            },
+            {
+              "id": "d01e93fc3-0033-4000-8000-01a28fbe5014",
+              "name": "phone",
+              "value": "={{ $('Normalize Lead').item.json.phone }}",
+              "type": "string"
+            },
+            {
+              "id": "d5f35074b-0034-4000-8000-01a28fbe5014",
+              "name": "email",
+              "value": "={{ $('Normalize Lead').item.json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "d7b233f14-0035-4000-8000-01a28fbe5014",
+              "name": "service_requested",
+              "value": "={{ $('Normalize Lead').item.json.service_requested }}",
+              "type": "string"
+            },
+            {
+              "id": "db5124447-0036-4000-8000-01a28fbe5014",
+              "name": "preferred_date",
+              "value": "={{ $('Normalize Lead').item.json.preferred_date }}",
+              "type": "string"
+            },
+            {
+              "id": "d3d5c47ab-0037-4000-8000-01a28fbe5014",
+              "name": "budget",
+              "value": "={{ $('Normalize Lead').item.json.budget }}",
+              "type": "string"
+            },
+            {
+              "id": "defb1c74e-0038-4000-8000-01a28fbe5015",
+              "name": "location",
+              "value": "={{ $('Normalize Lead').item.json.location }}",
+              "type": "string"
+            },
+            {
+              "id": "d61ec35d4-0039-4000-8000-01a28fbe5015",
+              "name": "message",
+              "value": "={{ $('Normalize Lead').item.json.message }}",
+              "type": "string"
+            },
+            {
+              "id": "d1ff1d45d-0040-4000-8000-01a28fbe5015",
+              "name": "service_category",
+              "value": "={{ $json.output.service_category }}",
+              "type": "string"
+            },
+            {
+              "id": "d4893e279-0041-4000-8000-01a28fbe5015",
+              "name": "priority",
+              "value": "={{ $json.output.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "d118d35a6-0042-4000-8000-01a28fbe5015",
+              "name": "qualified",
+              "value": "={{ $json.output.qualified }}",
+              "type": "boolean"
+            },
+            {
+              "id": "d6945375b-0043-4000-8000-01a28fbe5015",
+              "name": "reason",
+              "value": "={{ $json.output.reason }}",
+              "type": "string"
+            },
+            {
+              "id": "dde7631d0-0044-4000-8000-01a28fbe5015",
+              "name": "personalized_sms",
+              "value": "={{ $json.output.personalized_sms }}",
+              "type": "string"
+            },
+            {
+              "id": "db75b5159-0045-4000-8000-01a28fbe5015",
+              "name": "personalized_email_subject",
+              "value": "={{ $json.output.personalized_email_subject }}",
+              "type": "string"
+            },
+            {
+              "id": "dcee85f3c-0046-4000-8000-01a28fbe5015",
+              "name": "personalized_email_body",
+              "value": "={{ $json.output.personalized_email_body }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "df3dbf53-2c94-4cc1-a3bb-37a686a3c3d6",
+      "name": "Combine Lead + AI Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -960,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d1809cbf7-0048-4000-8000-01a28fbe5015",
+                    "leftValue": "={{ $json.service_category }}",
+                    "rightValue": "emergency",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "emergency"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "daa148a6f-0049-4000-8000-01a28fbe5015",
+                    "leftValue": "={{ $json.service_category }}",
+                    "rightValue": "cosmetic",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "cosmetic"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d9f2a9e01-0050-4000-8000-01a28fbe5015",
+                    "leftValue": "={{ $json.service_category }}",
+                    "rightValue": "orthodontics",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "orthodontics"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d80f1bd38-0051-4000-8000-01a28fbe5015",
+                    "leftValue": "={{ $json.service_category }}",
+                    "rightValue": "general_checkup",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "general_checkup"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d03283d79-0052-4000-8000-01a28fbe5015",
+                    "leftValue": "={{ $json.service_category }}",
+                    "rightValue": "other",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "other"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": 4
+        }
+      },
+      "id": "d2efc885-86c9-4232-b262-80d2254b9413",
+      "name": "Route by Service Category",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -656,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dbdb6dfd3-0054-4000-8000-01a28fbe501b",
+              "name": "assigned_staff",
+              "value": "Dr. Emergency Dentist (on call)",
+              "type": "string"
+            },
+            {
+              "id": "d8b84394b-0055-4000-8000-01a28fbe501b",
+              "name": "assigned_staff_email",
+              "value": "emergency@yourclinic.com",
+              "type": "string"
+            },
+            {
+              "id": "db84f6798-0056-4000-8000-01a28fbe501c",
+              "name": "assigned_staff_phone",
+              "value": "+2348000000001",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "be0a02e1-ad86-40bf-b078-eb9131423837",
+      "name": "Assign Staff – Emergency",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -304,
+        -712
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d65523eaa-0058-4000-8000-01a28fbe501c",
+              "name": "assigned_staff",
+              "value": "Dr. Cosmetic Dentist",
+              "type": "string"
+            },
+            {
+              "id": "d8d43f7c8-0059-4000-8000-01a28fbe501c",
+              "name": "assigned_staff_email",
+              "value": "cosmetic@yourclinic.com",
+              "type": "string"
+            },
+            {
+              "id": "dc4374885-0060-4000-8000-01a28fbe501c",
+              "name": "assigned_staff_phone",
+              "value": "+2348000000002",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "5036c4a5-fa81-49ad-add9-05ba36da1ec2",
+      "name": "Assign Staff – Cosmetic",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -304,
+        -292
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d0535c370-0062-4000-8000-01a28fbe501c",
+              "name": "assigned_staff",
+              "value": "Dr. Orthodontist",
+              "type": "string"
+            },
+            {
+              "id": "d77e8a239-0063-4000-8000-01a28fbe501c",
+              "name": "assigned_staff_email",
+              "value": "ortho@yourclinic.com",
+              "type": "string"
+            },
+            {
+              "id": "d8664e965-0064-4000-8000-01a28fbe501c",
+              "name": "assigned_staff_phone",
+              "value": "+2348000000003",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "033bfdfc-6028-4f00-9356-363e593bec35",
+      "name": "Assign Staff – Orthodontics",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -304,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d73806d7d-0066-4000-8000-01a28fbe501c",
+              "name": "assigned_staff",
+              "value": "General Dentist",
+              "type": "string"
+            },
+            {
+              "id": "dd3271a91-0067-4000-8000-01a28fbe501c",
+              "name": "assigned_staff_email",
+              "value": "general@yourclinic.com",
+              "type": "string"
+            },
+            {
+              "id": "d3c2d8c87-0068-4000-8000-01a28fbe501c",
+              "name": "assigned_staff_phone",
+              "value": "+2348000000004",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "8757ad19-53dc-4a03-9ae5-03ee372f4a5a",
+      "name": "Assign Staff – General Checkup",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -304,
+        548
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d5fed6e36-0070-4000-8000-01a28fbe501c",
+              "name": "assigned_staff",
+              "value": "Front Desk Coordinator",
+              "type": "string"
+            },
+            {
+              "id": "d059a55ce-0071-4000-8000-01a28fbe501c",
+              "name": "assigned_staff_email",
+              "value": "frontdesk@yourclinic.com",
+              "type": "string"
+            },
+            {
+              "id": "d885a330b-0072-4000-8000-01a28fbe501c",
+              "name": "assigned_staff_phone",
+              "value": "+2348000000005",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "632d1618-6d3e-407b-ae19-bc43df9537fc",
+      "name": "Assign Staff – Other",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -304,
+        968
+      ]
+    },
+    {
+      "parameters": {
+        "numberInputs": 5
+      },
+      "id": "d6602347-1c05-4193-b16d-698bba21cccd",
+      "name": "Merge Staff Assignment",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.1,
+      "position": [
+        48,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "from": "+10000000000",
+        "to": "={{ $json.phone }}",
+        "message": "={{ $json.personalized_sms }}",
+        "options": {}
+      },
+      "id": "ed222a4b-0d65-4beb-a093-9038ea19ffc7",
+      "name": "Instant SMS to Lead",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        336,
+        128
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "twilioApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Twilio - PLACEHOLDER"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Merge Staff Assignment').item.json.email }}",
+        "subject": "={{ $('Merge Staff Assignment').item.json.personalized_email_subject }}",
+        "emailType": "text",
+        "message": "={{ $('Merge Staff Assignment').item.json.personalized_email_body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "f083ea3b-41d9-44e6-ada0-345a1a6f636e",
+      "name": "Instant Email to Lead",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        640,
+        128
+      ],
+      "webhookId": "c4a49978-20de-4176-879d-cfa872dc0720",
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Gmail - PLACEHOLDER"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Merge Staff Assignment').item.json.assigned_staff_email }}",
+        "subject": "=[{{ $('Merge Staff Assignment').item.json.priority.toUpperCase() }}] New {{ $('Merge Staff Assignment').item.json.service_category }} lead: {{ $('Merge Staff Assignment').item.json.full_name }}",
+        "emailType": "text",
+        "message": "=Hi {{ $('Merge Staff Assignment').item.json.assigned_staff }},\n\nA new lead has been assigned to you. They have already received an instant SMS and email.\n\nFull name: {{ $('Merge Staff Assignment').item.json.full_name }}\nPhone: {{ $('Merge Staff Assignment').item.json.phone }}\nEmail: {{ $('Merge Staff Assignment').item.json.email }}\nService requested: {{ $('Merge Staff Assignment').item.json.service_requested }}\nCategory: {{ $('Merge Staff Assignment').item.json.service_category }}\nPriority: {{ $('Merge Staff Assignment').item.json.priority }}\nQualified: {{ $('Merge Staff Assignment').item.json.qualified }}\nPreferred date: {{ $('Merge Staff Assignment').item.json.preferred_date }}\nBudget: {{ $('Merge Staff Assignment').item.json.budget }}\nLocation: {{ $('Merge Staff Assignment').item.json.location }}\n\nAI reason: {{ $('Merge Staff Assignment').item.json.reason }}\n\nOriginal message:\n{{ $('Merge Staff Assignment').item.json.message }}\n\nLead ID: {{ $('Merge Staff Assignment').item.json.lead_id }} | Received: {{ $('Merge Staff Assignment').item.json.received_at }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "1ec61566-3382-4cf0-8e5d-fef08bc58fd9",
+      "name": "Notify Assigned Staff",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        944,
+        128
+      ],
+      "webhookId": "08bdef00-6304-4887-8ade-66d9849fbc20",
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Gmail - PLACEHOLDER"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d26d58617-0080-4000-8000-01a28fbe501d",
+              "leftValue": "={{ $('Merge Staff Assignment').item.json.priority }}",
+              "rightValue": "hot",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1a204f91-f146-4fe3-b6a8-2848bcd851f8",
+      "name": "Is Hot Lead?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1248,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "from": "+10000000000",
+        "to": "={{ $('Merge Staff Assignment').item.json.assigned_staff_phone }}",
+        "message": "=HOT LEAD: {{ $('Merge Staff Assignment').item.json.full_name }} ({{ $('Merge Staff Assignment').item.json.phone }}) - {{ $('Merge Staff Assignment').item.json.service_category }}. {{ $('Merge Staff Assignment').item.json.reason }} Call now!",
+        "options": {}
+      },
+      "id": "72e87d31-9f42-4bae-9447-d5a39f4650f4",
+      "name": "Hot Lead SMS Alert to Staff",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        1536,
+        432
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "twilioApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Twilio - PLACEHOLDER"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $('Merge Staff Assignment').item.json.lead_id }}",
+            "received_at": "={{ $('Merge Staff Assignment').item.json.received_at }}",
+            "full_name": "={{ $('Merge Staff Assignment').item.json.full_name }}",
+            "phone": "={{ $('Merge Staff Assignment').item.json.phone }}",
+            "email": "={{ $('Merge Staff Assignment').item.json.email }}",
+            "service_category": "={{ $('Merge Staff Assignment').item.json.service_category }}",
+            "priority": "={{ $('Merge Staff Assignment').item.json.priority }}",
+            "qualified": "={{ $('Merge Staff Assignment').item.json.qualified }}",
+            "assigned_staff": "={{ $('Merge Staff Assignment').item.json.assigned_staff }}",
+            "sms_sent": "={{ $('Instant SMS to Lead').item.json.error ? 'false' : 'true' }}",
+            "email_sent": "={{ $('Instant Email to Lead').item.json.error ? 'false' : 'true' }}",
+            "status": "contacted"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "full_name",
+              "displayName": "full_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "service_category",
+              "displayName": "service_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "qualified",
+              "displayName": "qualified",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "assigned_staff",
+              "displayName": "assigned_staff",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sms_sent",
+              "displayName": "sms_sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email_sent",
+              "displayName": "email_sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1ec71ae9-7685-4c7a-a926-dda3cc20cd2e",
+      "name": "Log Lead",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1840,
+        128
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets - PLACEHOLDER"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"status\": \"received\"\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "bd5dc844-905d-40f0-8304-ea05f636bc2f",
+      "name": "Respond to Form",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2144,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. New Lead Webhook\nPOST **/new-lead**. Receives the website form: full_name, phone, email, service_requested, preferred_date, budget, location, message.",
+        "height": 190,
+        "width": 280,
+        "color": 7
+      },
+      "id": "6380bf72-70a0-42fe-8c42-2ce5536cc562",
+      "name": "Note: New Lead Webhook",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -2048,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Normalize Lead\nTrims/cleans every field, lowercases email, converts phone to international format (local 0... numbers become **+234**, change if needed). Adds lead_id, received_at, source = website_form.",
+        "height": 190,
+        "width": 280,
+        "color": 7
+      },
+      "id": "65b1adc2-f30d-4b6f-a21d-c13965f28010",
+      "name": "Note: Normalize Lead",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1744,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Qualify Lead (AI Agent)\nAI classifies the lead: service_category, priority (hot/warm/cold), qualified, reason, and writes the personalised SMS + email. Edit [CLINIC NAME] / [SERVICE AREA] in the system message.",
+        "height": 190,
+        "width": 280,
+        "color": 7
+      },
+      "id": "8354f866-2301-41d5-8bf6-6568f1c00f59",
+      "name": "Note: Qualify Lead",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1424,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### OpenAI Chat Model\nLLM powering the qualifier (gpt-4o-mini, temperature 0.3). Placeholder credential.",
+        "height": 190,
+        "width": 210,
+        "color": 7
+      },
+      "id": "1a6edf1d-61db-4ee6-ac2e-f130d7616286",
+      "name": "Note: OpenAI Chat Model",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1488,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Structured Output Parser\nForces the AI reply into the exact JSON schema so it is always valid.",
+        "height": 190,
+        "width": 210,
+        "color": 7
+      },
+      "id": "1f2f42cd-c3a6-43c7-bbf4-e06ba1303a52",
+      "name": "Note: Structured Output Parser",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1264,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Combine Lead + AI Result\nFlattens the clean lead fields and the AI JSON into one item so later nodes can use simple field names.",
+        "height": 190,
+        "width": 280,
+        "color": 7
+      },
+      "id": "7a25352b-9d94-479a-8789-69344cd4ae8f",
+      "name": "Note: Combine Lead + AI Result",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1040,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Route by Service Category\nSends the lead down one branch per category: emergency, cosmetic, orthodontics, general_checkup, other (anything unmatched falls back to other).",
+        "height": 190,
+        "width": 280,
+        "color": 7
+      },
+      "id": "f51024da-e708-49ba-acdc-4739774a2b8e",
+      "name": "Note: Route by Service Category",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -752,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Assign Staff – Emergency\nSets the staff member for **emergency** leads: name, email, phone. Replace with your real staff details.",
+        "height": 170,
+        "width": 280,
+        "color": 4
+      },
+      "id": "049cfdab-5508-452d-8405-1bd873ac9512",
+      "name": "Note: Assign Staff – Emergency",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -394,
+        -912
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Assign Staff – Cosmetic\nSets the staff member for **cosmetic** leads: name, email, phone. Replace with your real staff details.",
+        "height": 170,
+        "width": 280,
+        "color": 4
+      },
+      "id": "688adc20-cb82-4ac1-b576-1dd38c2f47ca",
+      "name": "Note: Assign Staff – Cosmetic",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -394,
+        -492
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Assign Staff – Orthodontics\nSets the staff member for **orthodontics** leads: name, email, phone. Replace with your real staff details.",
+        "height": 170,
+        "width": 280,
+        "color": 4
+      },
+      "id": "ac6e54c4-d832-4544-8f8f-9f851aebeb99",
+      "name": "Note: Assign Staff – Orthodontics",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -394,
+        -72
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Assign Staff – General Checkup\nSets the staff member for **general_checkup** leads: name, email, phone. Replace with your real staff details.",
+        "height": 170,
+        "width": 280,
+        "color": 4
+      },
+      "id": "229e196a-1042-4278-9a40-e73ae722124f",
+      "name": "Note: Assign Staff – General Checkup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -394,
+        348
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Assign Staff – Other\nSets the staff member for **other** leads: name, email, phone. Replace with your real staff details.",
+        "height": 170,
+        "width": 280,
+        "color": 4
+      },
+      "id": "5b19d256-1cb8-4e4b-9f37-a3fc2368ff9b",
+      "name": "Note: Assign Staff – Other",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -394,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 5. Merge Staff Assignment\nBrings all 5 branches back together. Each lead now carries assigned_staff, assigned_staff_email and assigned_staff_phone.",
+        "height": 190,
+        "width": 280,
+        "color": 7
+      },
+      "id": "a2054c61-ee3d-44ce-95a7-189248627b80",
+      "name": "Note: Merge Staff Assignment",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 6. Instant SMS to Lead (Twilio)\nTexts the AI-written SMS to the lead. Set your Twilio **From** number. Continue On Fail is ON.",
+        "height": 190,
+        "width": 280,
+        "color": 7
+      },
+      "id": "0c025552-67d3-435f-b414-167963ec9056",
+      "name": "Note: Instant SMS to Lead",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        256,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 7. Instant Email to Lead (Gmail)\nEmails the lead the AI subject + body. Continue On Fail is ON.",
+        "height": 190,
+        "width": 280,
+        "color": 7
+      },
+      "id": "41022028-9c8e-499e-889e-ad805543aae5",
+      "name": "Note: Instant Email to Lead",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        560,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 8. Notify Assigned Staff (Gmail)\nEmails the assigned staff member the full lead details, priority, AI reason and original message.",
+        "height": 190,
+        "width": 280,
+        "color": 7
+      },
+      "id": "33877191-d0b2-40b9-a3a8-95f0660f04ca",
+      "name": "Note: Notify Assigned Staff",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        848,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 8b. Is Hot Lead?\nIf priority = hot, also send an SMS alert to the staff member. Otherwise go straight to logging.",
+        "height": 190,
+        "width": 280,
+        "color": 3
+      },
+      "id": "20279ee8-6fdb-4fea-99e3-8fb91a7b359f",
+      "name": "Note: Is Hot Lead?",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1152,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 8c. Hot Lead SMS Alert (Twilio)\nUrgent SMS to the assigned staff phone for hot leads. Continue On Fail is ON.",
+        "height": 190,
+        "width": 280,
+        "color": 3
+      },
+      "id": "ae3a0f94-6c1a-46b9-a936-fe9ff0391f5e",
+      "name": "Note: Hot Lead SMS Alert to Staff",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1456,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 9. Log Lead (Google Sheets)\nAppends a row to the **Leads** tab. Replace YOUR_GOOGLE_SHEET_ID. Header row: lead_id, received_at, full_name, phone, email, service_category, priority, qualified, assigned_staff, sms_sent, email_sent, status.",
+        "height": 190,
+        "width": 280,
+        "color": 7
+      },
+      "id": "ee2dbdab-0053-496c-81d5-da486db88fec",
+      "name": "Note: Log Lead",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 10. Respond to Form\nReturns 200 {\"status\": \"received\"} to the website form.",
+        "height": 190,
+        "width": 280,
+        "color": 7
+      },
+      "id": "78be87db-67a6-4f32-a8e7-4df20142d60d",
+      "name": "Note: Respond to Form",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2048,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## DEMO: Speed to Lead AI Workflow\n**Every new lead gets a reply in under 60 seconds, 24/7.**\n\n**What happens when a lead fills your website form:**\n1. Lead data is cleaned and given an ID + timestamp\n2. AI reads the request, sorts it (emergency, cosmetic, orthodontics, check-up, other) and scores it **hot / warm / cold**\n3. The lead is routed to the right staff member automatically\n4. The lead instantly gets a **personalised SMS + email** in their name\n5. Staff get a full lead summary; **hot leads trigger an SMS alert**\n6. Everything is logged to Google Sheets for tracking\n7. If anything breaks, the admin is emailed with the lead details so no lead is lost\n\n**Why it matters:** most businesses reply in hours; leads contacted within minutes are far more likely to convert.\n\n**Adapts to any service business:** clinics, cleaning, real estate, salons, repairs, agencies. Just change the categories, staff and wording.",
+        "height": 560,
+        "width": 460,
+        "color": 5
+      },
+      "id": "91ef2e33-4d46-463e-9379-cf1b092471e4",
+      "name": "Demo Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -2512,
+        -172
+      ]
+    }
+  ],
+  "connections": {
+    "New Lead Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Lead": {
+      "main": [
+        [
+          {
+            "node": "Qualify Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Qualify Lead",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Qualify Lead",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qualify Lead": {
+      "main": [
+        [
+          {
+            "node": "Combine Lead + AI Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Lead + AI Result": {
+      "main": [
+        [
+          {
+            "node": "Route by Service Category",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Service Category": {
+      "main": [
+        [
+          {
+            "node": "Assign Staff – Emergency",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Assign Staff – Cosmetic",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Assign Staff – Orthodontics",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Assign Staff – General Checkup",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Assign Staff – Other",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Staff Assignment": {
+      "main": [
+        [
+          {
+            "node": "Instant SMS to Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instant SMS to Lead": {
+      "main": [
+        [
+          {
+            "node": "Instant Email to Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instant Email to Lead": {
+      "main": [
+        [
+          {
+            "node": "Notify Assigned Staff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Assigned Staff": {
+      "main": [
+        [
+          {
+            "node": "Is Hot Lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Hot Lead?": {
+      "main": [
+        [
+          {
+            "node": "Hot Lead SMS Alert to Staff",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hot Lead SMS Alert to Staff": {
+      "main": [
+        [
+          {
+            "node": "Log Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Lead": {
+      "main": [
+        [
+          {
+            "node": "Respond to Form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assign Staff – Emergency": {
+      "main": [
+        [
+          {
+            "node": "Merge Staff Assignment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assign Staff – Cosmetic": {
+      "main": [
+        [
+          {
+            "node": "Merge Staff Assignment",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Assign Staff – Orthodontics": {
+      "main": [
+        [
+          {
+            "node": "Merge Staff Assignment",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Assign Staff – General Checkup": {
+      "main": [
+        [
+          {
+            "node": "Merge Staff Assignment",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Assign Staff – Other": {
+      "main": [
+        [
+          {
+            "node": "Merge Staff Assignment",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "errorWorkflow": "YOUR_ERROR_HANDLER_WORKFLOW_ID"
+  },
+  "pinData": {},
+  "tags": []
+}

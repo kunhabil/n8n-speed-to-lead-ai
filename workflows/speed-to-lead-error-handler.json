@@ -1,0 +1,184 @@
+{
+  "name": "DEMO – Speed to Lead – Dental Clinic (Error Handler)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "bf878a70-a7ed-469f-acc4-90026d603c83",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -368,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "execution",
+        "operation": "get",
+        "executionId": "={{ $json.execution.id }}",
+        "options": {},
+        "requestOptions": {}
+      },
+      "id": "586506ad-98d6-45a3-8077-8cae3ada9ee2",
+      "name": "Get Failed Execution",
+      "type": "n8n-nodes-base.n8n",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        128
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "n8nApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "n8n API - PLACEHOLDER"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pull the lead data out of the failed execution (if the n8n API call worked)\nconst err = $('Error Trigger').first().json;\nconst exec = $input.first().json || {};\nlet lead = {};\ntry {\n  const rd = exec.data.resultData.runData;\n  const src = rd['Normalize Lead'] || rd['New Lead Webhook'];\n  const j = src[0].data.main[0][0].json;\n  lead = j.body && typeof j.body === 'object' ? j.body : j;\n} catch (e) {\n  lead = { note: 'Lead data unavailable (check the n8n API credential or open the execution link).' };\n}\nreturn [{ json: {\n  workflow_name: err.workflow?.name || '',\n  failed_node: err.execution?.lastNodeExecuted || 'unknown',\n  error_message: err.execution?.error?.message || '',\n  execution_id: err.execution?.id || '',\n  execution_url: err.execution?.url || '',\n  lead_data: JSON.stringify(lead, null, 2)\n} }];"
+      },
+      "id": "db24e64c-54cc-42e1-b37d-1a179f9a5fc3",
+      "name": "Extract Failed Node + Lead Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "admin@yourclinic.com",
+        "subject": "=Speed to Lead FAILED at node: {{ $json.failed_node }}",
+        "emailType": "text",
+        "message": "=The Speed to Lead workflow failed.\n\nWorkflow: {{ $json.workflow_name }}\nFailed node: {{ $json.failed_node }}\nError: {{ $json.error_message }}\nExecution: {{ $json.execution_url }}\n\nLead data:\n{{ $json.lead_data }}\n\nPlease follow up with this lead manually.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c2c0624d-105b-47e2-b0f8-aa90552824e3",
+      "name": "Email Admin",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        528,
+        128
+      ],
+      "webhookId": "74d763af-b1c5-417a-aa57-def0b749bc54",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Gmail - PLACEHOLDER"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "### Error Trigger\nFires whenever the main **Speed to Lead – Dental Clinic** workflow fails (set as its Error Workflow in Settings).",
+        "height": 190,
+        "width": 280,
+        "color": 7
+      },
+      "id": "f7e12cde-22c8-4e6b-aef5-490461a08f3f",
+      "name": "Note: Error Trigger",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -448,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Get Failed Execution\nUses the n8n API (placeholder credential: create an API key in Settings > n8n API) to load the failed run so we can recover the lead data.",
+        "height": 190,
+        "width": 280,
+        "color": 7
+      },
+      "id": "ce65cb10-1571-4274-adc6-64caceef477b",
+      "name": "Note: Get Failed Execution",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -144,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Extract Failed Node + Lead Data\nPulls the failed node name, error message, execution link and the original lead fields.",
+        "height": 190,
+        "width": 280,
+        "color": 7
+      },
+      "id": "05bc0fca-5300-4cd6-a572-a5740304684a",
+      "name": "Note: Extract",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Email Admin\nEmails the admin (change **admin@yourclinic.com**) with the failed node and lead data so nobody slips through.",
+        "height": 190,
+        "width": 280,
+        "color": 7
+      },
+      "id": "0429dafa-507d-4d3a-add5-c835173c9c59",
+      "name": "Note: Email Admin",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        448,
+        -80
+      ]
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Failed Execution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Failed Execution": {
+      "main": [
+        [
+          {
+            "node": "Extract Failed Node + Lead Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Failed Node + Lead Data": {
+      "main": [
+        [
+          {
+            "node": "Email Admin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "pinData": {},
+  "tags": []
+}
